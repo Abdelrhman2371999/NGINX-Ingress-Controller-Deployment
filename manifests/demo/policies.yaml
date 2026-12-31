@@ -1,0 +1,66 @@
+# Limits are counted per client IP on each controller pod, not across the cluster.
+apiVersion: k8s.nginx.org/v1
+kind: Policy
+metadata:
+  name: rate-limit-general
+  namespace: demo
+spec:
+  rateLimit:
+    rate: 10r/s
+    burst: 20
+    noDelay: true
+    key: ${binary_remote_addr}
+    zoneSize: 10M
+    rejectCode: 429
+---
+apiVersion: k8s.nginx.org/v1
+kind: Policy
+metadata:
+  name: rate-limit-api
+  namespace: demo
+spec:
+  rateLimit:
+    rate: 100r/m
+    burst: 20
+    noDelay: true
+    key: ${binary_remote_addr}
+    zoneSize: 10M
+    rejectCode: 429
+---
+apiVersion: k8s.nginx.org/v1
+kind: Policy
+metadata:
+  name: rate-limit-auth
+  namespace: demo
+spec:
+  rateLimit:
+    rate: 5r/s
+    burst: 5
+    noDelay: true
+    key: ${binary_remote_addr}
+    zoneSize: 10M
+    rejectCode: 429
+---
+apiVersion: k8s.nginx.org/v1
+kind: Policy
+metadata:
+  name: connection-limit
+  namespace: demo
+spec:
+  connectionLimit:
+    connections: 100
+    key: ${binary_remote_addr}
+    zoneSize: 10m
+    rejectCode: 429
+---
+apiVersion: k8s.nginx.org/v1
+kind: Policy
+metadata:
+  name: hsts
+  namespace: demo
+spec:
+  hsts:
+    # Short on purpose for a demo host. Raise to 31536000 for a real domain.
+    maxAge: 300
+    includeSubDomains: false
+    preload: false

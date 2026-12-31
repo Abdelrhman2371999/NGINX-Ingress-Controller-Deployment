@@ -1,0 +1,46 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  NIC_VERSION: v5.8.2
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck test-ingress.sh
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create cluster
+        run: kind create cluster --config .github/kind/cluster.yaml --wait 120s
+      - name: Install CRDs
+        run: |
+          kubectl apply --server-side -f "https://raw.githubusercontent.com/nginx/kubernetes-ingress/${NIC_VERSION}/deploy/crds.yaml"
+          kubectl wait --for=condition=Established crd/virtualservers.k8s.nginx.org crd/policies.k8s.nginx.org --timeout=60s
+      - name: Deploy
+        run: |
+          kubectl apply -k manifests/controller
+          kubectl apply -f manifests/demo/namespace.yaml
+          openssl req -x509 -nodes -days 1 -newkey rsa:2048 -keyout tls.key -out tls.crt \
+            -subj "/CN=demo.example.com" -addext "subjectAltName=DNS:demo.example.com"
+          kubectl -n demo create secret tls demo-tls --key tls.key --cert tls.crt
+          kubectl apply -k manifests/demo
+          kubectl -n nginx-ingress rollout status daemonset/nginx-ingress --timeout=180s
+          kubectl -n demo rollout status deployment/demo-app --timeout=180s
+          sleep 5
+      - name: Test
+        run: bash test-ingress.sh 127.0.0.1
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl -n demo describe virtualserver demo
+          kubectl -n demo describe policies
+          kubectl -n nginx-ingress logs daemonset/nginx-ingress --tail=200

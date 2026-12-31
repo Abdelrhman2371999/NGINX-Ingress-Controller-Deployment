@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+  namespace: nginx-ingress
+data:
+  # Workers
+  worker-processes: "auto"
+  worker-connections: "4096"
+  worker-rlimit-nofile: "8192"
+
+  # Upstream timeouts, body size and keepalive
+  proxy-connect-timeout: "5s"
+  proxy-read-timeout: "60s"
+  proxy-send-timeout: "60s"
+  client-max-body-size: "10m"
+  keepalive: "32"
+
+  # TLS
+  ssl-protocols: "TLSv1.2 TLSv1.3"
+  ssl-ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384"
+  http2: "true"
+  server-tokens: "false"
+
+  # Real client IP. Leave this off when clients connect to the nodes directly.
+  # Behind a load balancer (for example F5 BIG-IP), list ONLY its addresses.
+  # Trusting a wider range lets clients forge X-Forwarded-For and dodge every
+  # per-IP limit.
+  # real-ip-header: "X-Forwarded-For"
+  # set-real-ip-from: "192.0.2.10/32"
+  # real-ip-recursive: "true"
