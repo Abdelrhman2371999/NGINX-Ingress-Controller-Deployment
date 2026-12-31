@@ -1,0 +1,48 @@
+apiVersion: k8s.nginx.org/v1
+kind: VirtualServer
+metadata:
+  name: demo
+  namespace: demo
+spec:
+  ingressClassName: nginx
+  host: demo.example.com
+  tls:
+    secret: demo-tls
+    redirect:
+      enable: true
+      code: 301
+  # Apply to every route. A route's own rate limit replaces rate-limit-general.
+  policies:
+    - name: rate-limit-general
+    - name: connection-limit
+    - name: hsts
+  upstreams:
+    - name: demo-app
+      service: demo-app
+      port: 80
+  routes:
+    - path: /
+      action:
+        proxy: &proxy
+          upstream: demo-app
+          responseHeaders:
+            add:
+              - name: X-Content-Type-Options
+                value: nosniff
+                always: true
+              - name: X-Frame-Options
+                value: SAMEORIGIN
+                always: true
+              - name: Referrer-Policy
+                value: strict-origin-when-cross-origin
+                always: true
+    - path: /api
+      policies:
+        - name: rate-limit-api
+      action:
+        proxy: *proxy
+    - path: /auth
+      policies:
+        - name: rate-limit-auth
+      action:
+        proxy: *proxy
